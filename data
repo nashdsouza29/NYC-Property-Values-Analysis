@@ -1,0 +1,23 @@
+url = 'https://data.cityofnewyork.us/resource/w2pb-icbu.json'
+cols = 'borough,neighborhood,building_class_category,residential_units,gross_square_feet,sale_price,sale_date,latitude,longitude'
+
+try:
+    df = pd.read_csv('nyc_sales.csv')
+except FileNotFoundError:
+    pages = []
+    offset = 0
+    while True:
+        params = {'$select': cols, '$limit': 50000, '$offset': offset, '$order': ':id'}
+        response = requests.get(url, params=params, timeout=120)
+        data = response.json()
+        if response.status_code != 200 or len(data) == 0:   # finished (or the API returned an error message)
+            print('Stopped:', response.status_code, str(data)[:100])
+            break
+        pages.append(pd.DataFrame(data))
+        offset = offset + 50000
+        print(offset, 'rows read')
+    df = pd.concat(pages)
+    df.to_csv('nyc_sales.csv', index=False)
+
+df = df[cols.split(',')].dropna(subset=['sale_date'])                # keep only real sale rows and our columns
+df['sale_price'] = pd.to_numeric(df['sale_price'], errors='coerce')   # the API sends numbers as text

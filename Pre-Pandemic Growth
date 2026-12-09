@@ -1,0 +1,12 @@
+hood['pre_growth'] = price[2019] / price[2016] - 1
+print('Median neighborhood growth 2016-2019:', round(hood['pre_growth'].median(), 3))
+pre_top = top(hood['pre_growth'])
+pre_top
+
+pre_top.plot(kind='barh', title='Top 10 neighborhoods by price growth, 2016-2019')
+plt.xlabel('Growth in median sale price')
+plt.show()
+
+growth_map('pre_growth', 'Map: neighborhood price growth before COVID (2016-2019)')
+
+hood.groupby('borough')['pre_growth'].median()

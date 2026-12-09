@@ -1,0 +1,53 @@
+monthly = df.groupby(['year', 'month']).agg({'sale_price': ['median', 'count']})
+monthly.columns = ['median_price', 'sales']
+monthly = monthly.reset_index()
+monthly['date'] = monthly['year'] + (monthly['month'] - 1) / 12
+
+fig, ax = plt.subplots(2, 1, figsize=(12, 8), sharex=True)
+ax[0].plot(monthly['date'], monthly['median_price'], 'b-')
+ax[0].set_ylabel('Median sale price ($)')
+ax[0].set_title('NYC residential sales per month')
+ax[1].plot(monthly['date'], monthly['sales'], 'r-')
+ax[1].set_ylabel('Number of sales')
+ax[1].set_xlabel('Year')
+for a in ax:
+    a.axvspan(2020.17, 2022, color='grey', alpha=0.2)   # shaded = pandemic period (Mar 2020 - 2021)
+plt.show()
+
+yearly = df.groupby(['year', 'prop_type']).agg({'sale_price': ['median', 'count']})
+yearly.columns = ['median_price', 'sales']
+yearly = yearly.reset_index()
+
+fig, ax = plt.subplots(1, 2, figsize=(14, 5))
+sns.lineplot(data=yearly, x='year', y='median_price', hue='prop_type', marker='o', ax=ax[0])
+sns.lineplot(data=yearly, x='year', y='sales', hue='prop_type', marker='o', ax=ax[1])
+ax[0].set_title('Median price by property type')
+ax[1].set_title('Number of sales by property type')
+plt.show()
+
+# Pandemic change by property type compared to two years prior: 2020-21 vs 2018-19 
+by_type = df.loc[df['year'] >= 2018].pivot_table(index='prop_type', columns='period', values='sale_price', aggfunc=['median', 'count'])
+change = pd.DataFrame({
+    'price_change': by_type[('median', 'During (2020-21)')] / by_type[('median', 'Pre (2016-19)')] - 1,
+    'volume_change': by_type[('count', 'During (2020-21)')] / by_type[('count', 'Pre (2016-19)')] - 1})
+change
+
+# T-test for statistical significance of pandemic effect
+for t in df['prop_type'].unique():
+    a = df.loc[(df['prop_type'] == t) & (df['year'] == 2019), 'log_price']
+    b = df.loc[(df['prop_type'] == t) & (df['year'].isin([2020, 2021])), 'log_price']
+    print(t, '-> p-value:', round(stats.ttest_ind(a, b).pvalue, 4))
+
+hood['covid_price'] = (price[2020] + price[2021]) / (price[2018] + price[2019]) - 1
+hood['covid_volume'] = (count[2020] + count[2021]) / (count[2018] + count[2019]) - 1
+print('Neighborhoods where prices fell during COVID:', len(hood.loc[hood['covid_price'] < 0]), 'of', len(hood))
+print('Biggest price drops during COVID:')
+print(top(hood['covid_price'], largest=False))
+
+sns.scatterplot(data=hood, x='covid_volume', y='covid_price', hue='borough')
+plt.axhline(0, color='grey')
+plt.axvline(0, color='grey')
+plt.title('Change in price vs change in sales volume during COVID, by neighborhood')
+plt.show()
+
+growth_map('covid_price', 'Map: neighborhood price change during COVID (2020-21 vs 2018-19)')

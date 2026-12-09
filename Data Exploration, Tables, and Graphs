@@ -1,0 +1,54 @@
+df = df.loc[df['prop_type'] != 'Other']
+
+# 5. Remove extreme outliers (z-score of log price >= 3)
+df['log_price'] = np.log10(df['sale_price'])
+df = df[np.abs(stats.zscore(df['log_price'])) < 3]
+
+# Pandemic period of each sale
+def period(y):
+    if y <= 2019:
+        return 'Pre (2016-19)'
+    if y <= 2021:
+        return 'During (2020-21)'
+    return 'Post (2022-25)'
+
+df['period'] = df['year'].apply(period)
+print(df.shape)
+df.head()
+
+plt.hist(df['log_price'], bins=50)
+plt.title('Distribution of sale prices (log10 scale, after cleaning)')
+plt.xlabel('log10(sale price)')
+plt.ylabel('Number of sales')
+plt.show()
+
+sns.boxplot(data=df, x='prop_type', y='log_price')
+plt.title('Sale price by property type')
+plt.show()
+
+price = df.pivot_table(index='neighborhood', columns='year', values='sale_price', aggfunc='median')
+count = df.pivot_table(index='neighborhood', columns='year', values='sale_price', aggfunc='count')
+
+keep = count.index[(count.fillna(0) >= 20).all(axis=1)]
+price = price.loc[keep]
+count = count.loc[keep]
+print(len(keep), 'neighborhoods kept out of', df['neighborhood'].nunique())
+
+# Location of each neighborhood
+loc = df.loc[df['latitude'] > 40].groupby('neighborhood').agg({'latitude': 'mean', 'longitude': 'mean'})
+boro = df.groupby('neighborhood')['borough'].agg(lambda b: b.value_counts().index[0])
+hood = pd.DataFrame({'borough': boro}).join(loc).loc[keep]
+hood.head()
+
+def top(series, n=10, largest=True):
+    # top n values of a Series (sorted with key=, as in L07)
+    items = sorted(series.dropna().items(), key=lambda x: x[1], reverse=largest)[:n]
+    return pd.Series(dict(items))
+
+def growth_map(col, title):
+    plt.figure(figsize=(8, 8))
+    sns.scatterplot(data=hood, x='longitude', y='latitude', hue=col, size=col,
+                    palette='RdYlGn', hue_norm=(-0.5, 0.5), sizes=(20, 200))
+    plt.title(title)
+    plt.legend(bbox_to_anchor=(1.02, 1), loc='upper left')
+    plt.show()
